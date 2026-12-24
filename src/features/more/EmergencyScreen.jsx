@@ -1,6 +1,7 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { Btn, ScreenHeader } from "../../components/ui.jsx";
+import { pressable } from "../../lib/pressable.js";
 
 // ---- EMERGENCY ----
 export function EmergencyScreen({ theme, t, goto }) {
@@ -30,7 +31,7 @@ export function EmergencyScreen({ theme, t, goto }) {
             <div style={{ fontSize: 12, color: theme.sub, marginTop: 2, lineHeight: 1.4 }}>{t("emgUrgentBody")}</div>
           </div>
         </div>
-        <Btn theme={theme} full icon={<Icon name="phone" size={16}/>} style={{ background: theme.bad, boxShadow: "none", marginTop: -10, marginBottom: 20 }}>{t("emgCall999")}</Btn>
+        <Btn theme={theme} full icon={<Icon name="phone" size={16}/>} style={{ background: theme.bad, boxShadow: "none", marginTop: -10, marginBottom: 20 }} href="tel:999">{t("emgCall999")}</Btn>
 
         {/* Campus hotlines */}
         <div style={{ fontSize: 11, fontWeight: 700, color: theme.sub, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 8, padding: "0 4px" }}>{t("emgCampusHotlines")}</div>
@@ -48,7 +49,7 @@ export function EmergencyScreen({ theme, t, goto }) {
               <div style={{ fontSize: 11, color: theme.sub, marginTop: 1 }}>{c.d}</div>
               <div style={{ fontSize: 16, fontWeight: 800, color: c.c, marginTop: 2 }}>{c.n}</div>
             </div>
-            <Btn theme={theme} icon={<Icon name="phone" size={16}/>} style={{ background: c.c, boxShadow: "none" }}>{t("call")}</Btn>
+            <Btn theme={theme} icon={<Icon name="phone" size={16}/>} style={{ background: c.c, boxShadow: "none" }} href={`tel:${c.n.replaceAll("-", "")}`}>{t("call")}</Btn>
           </div>
         ))}
 
@@ -64,7 +65,7 @@ export function EmergencyScreen({ theme, t, goto }) {
             </div>
             <div style={{ fontSize: 12, fontWeight: 700 }}>{t("emgEmailUs")}</div>
           </a>
-          <div onClick={() => goto("faq")} style={{
+          <div {...pressable(() => goto("faq"))} style={{
             flex: 1, background: theme.surface, borderRadius: 16, padding: 12,
             border: `1px solid ${theme.border}`, cursor: "pointer",
           }}>
@@ -73,7 +74,7 @@ export function EmergencyScreen({ theme, t, goto }) {
             </div>
             <div style={{ fontSize: 12, fontWeight: 700 }}>{t("faq")}</div>
           </div>
-          <div onClick={() => goto("feedback")} style={{
+          <div {...pressable(() => goto("feedback"))} style={{
             flex: 1, background: theme.surface, borderRadius: 16, padding: 12,
             border: `1px solid ${theme.border}`, cursor: "pointer",
           }}>

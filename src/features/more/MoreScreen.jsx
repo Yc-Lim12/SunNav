@@ -1,40 +1,42 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { Card, ScreenHeader, SunwayLogo, Switch } from "../../components/ui.jsx";
+import { pressable } from "../../lib/pressable.js";
 
-export function MoreScreen({ theme, t, user, goto, tweaks, setTweak, lang, setLang, onSignOut }) {
-  function Group({ title, children }) {
-    return (
-      <div style={{ marginBottom: 20 }}>
-        {title && <div style={{ fontSize: 11, fontWeight: 700, color: theme.sub, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 8, padding: "0 8px" }}>{title}</div>}
-        <Card theme={theme} padding={0}>{children}</Card>
+// Module-level so React keeps their DOM (and the switch animation) between renders.
+function Group({ theme, title, children }) {
+  return (
+    <div style={{ marginBottom: 20 }}>
+      {title && <div style={{ fontSize: 11, fontWeight: 700, color: theme.sub, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 8, padding: "0 8px" }}>{title}</div>}
+      <Card theme={theme} padding={0}>{children}</Card>
+    </div>
+  );
+}
+function Row({ theme, icon, label, right, onClick, color, danger }) {
+  return (
+    <div {...pressable(onClick)} style={{
+      display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
+      borderBottom: `1px solid ${theme.border}`,
+      cursor: onClick ? "pointer" : "default",
+      color: danger ? theme.bad : theme.text,
+    }}>
+      <div style={{ width: 32, height: 32, borderRadius: 9, background: color ? `${color}1F` : theme.elev, color: color || theme.sub, display: "grid", placeItems: "center" }}>
+        <Icon name={icon} size={18}/>
       </div>
-    );
-  }
-  function Row({ icon, label, right, onClick, color, danger }) {
-    return (
-      <div onClick={onClick} style={{
-        display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
-        borderBottom: `1px solid ${theme.border}`,
-        cursor: onClick ? "pointer" : "default",
-        color: danger ? theme.bad : theme.text,
-      }}>
-        <div style={{ width: 32, height: 32, borderRadius: 9, background: color ? `${color}1F` : theme.elev, color: color || theme.sub, display: "grid", placeItems: "center" }}>
-          <Icon name={icon} size={18}/>
-        </div>
-        <div style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{label}</div>
-        {right || <Icon name="chevron-right" size={18}/>}
-      </div>
-    );
-  }
+      <div style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{label}</div>
+      {right || <Icon name="chevron-right" size={18}/>}
+    </div>
+  );
+}
 
+export function MoreScreen({ theme, t, user, goto, tweaks, setTweak, lang, onSignOut, unreadCount }) {
   return (
     <div style={{ position: "absolute", inset: 0, background: theme.bg, color: theme.text, overflow: "auto", paddingBottom: 100 }}>
       <ScreenHeader theme={theme} title={t("more")} large/>
 
       {/* Profile card */}
       <div style={{ padding: "0 16px 18px" }}>
-        <div onClick={() => goto("profile")} style={{
+        <div {...pressable(() => goto("profile"))} style={{
           background: `radial-gradient(circle at 106% -25%, ${theme.accent}40 0%, transparent 55%), ${theme.heroGrad}`,
           color: "#fff", padding: 16, borderRadius: 18,
           display: "flex", alignItems: "center", gap: 14,
@@ -58,43 +60,43 @@ export function MoreScreen({ theme, t, user, goto, tweaks, setTweak, lang, setLa
       </div>
 
       <div style={{ padding: "0 16px" }}>
-        <Group>
-          <Row icon="bell" label={t("notifications")} onClick={() => goto("notifications")} color={theme.link} right={
-            <span style={{ background: theme.rose, color: "#fff", fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>3</span>
+        <Group theme={theme}>
+          <Row theme={theme} icon="bell" label={t("notifications")} onClick={() => goto("notifications")} color={theme.link} right={
+            unreadCount > 0 && <span style={{ background: theme.rose, color: "#fff", fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 999 }}>{unreadCount}</span>
           }/>
           {tweaks.gamification && (
-            <Row icon="gift" label={t("rewards")} onClick={() => goto("rewards")} color="#16A34A" right={
+            <Row theme={theme} icon="gift" label={t("rewards")} onClick={() => goto("rewards")} color="#16A34A" right={
               !user.guest ? <span style={{ fontSize: 13, fontWeight: 700, color: theme.accent }}>{user.points} pts</span> : <Icon name="lock" size={16}/>
             }/>
           )}
-          <Row icon="user" label={t("profile")} onClick={() => goto("profile")} color={theme.rose}/>
+          <Row theme={theme} icon="user" label={t("profile")} onClick={() => goto("profile")} color={theme.rose}/>
         </Group>
 
-        <Group title={t("settings")}>
-          <Row icon={tweaks.dark ? "moon" : "sun"} label={t("theme")} color={theme.accent} onClick={() => setTweak("dark", !tweaks.dark)} right={
+        <Group theme={theme} title={t("settings")}>
+          <Row theme={theme} icon={tweaks.dark ? "moon" : "sun"} label={t("theme")} color={theme.accent} onClick={() => setTweak("dark", !tweaks.dark)} right={
             <Switch theme={theme} checked={tweaks.dark} onChange={() => setTweak("dark", !tweaks.dark)}/>
           }/>
-          <Row icon="globe" label={t("language")} color="#0EA5E9" onClick={() => goto("language")} right={
+          <Row theme={theme} icon="globe" label={t("language")} color="#0EA5E9" onClick={() => goto("language")} right={
             <div style={{ display: "flex", alignItems: "center", gap: 6, color: theme.sub, fontSize: 12, fontWeight: 700 }}>
               {lang === "ms" ? "Bahasa Melayu" : lang === "zh" ? "中文" : "English"}
               <Icon name="chevron-right" size={16}/>
             </div>
           }/>
-          <Row icon="eye" label={t("cbMode")} color="#7C3AED" onClick={() => setTweak("cbMode", !tweaks.cbMode)} right={
+          <Row theme={theme} icon="eye" label={t("cbMode")} color="#7C3AED" onClick={() => setTweak("cbMode", !tweaks.cbMode)} right={
             <Switch theme={theme} checked={tweaks.cbMode} onChange={() => setTweak("cbMode", !tweaks.cbMode)}/>
           }/>
         </Group>
 
-        <Group>
-          <Row icon="phone" label={t("emergency")} color={theme.bad} onClick={() => goto("emergency")}/>
-          <Row icon="help" label={t("faq")} color="#0EA5E9" onClick={() => goto("faq")}/>
-          <Row icon="message" label={t("feedback")} color="#10B981" onClick={() => goto("feedback")}/>
-          <Row icon="info" label={t("aboutUs")} color="#A78BFA" onClick={() => goto("about")}/>
+        <Group theme={theme}>
+          <Row theme={theme} icon="phone" label={t("emergency")} color={theme.bad} onClick={() => goto("emergency")}/>
+          <Row theme={theme} icon="help" label={t("faq")} color="#0EA5E9" onClick={() => goto("faq")}/>
+          <Row theme={theme} icon="message" label={t("feedback")} color="#10B981" onClick={() => goto("feedback")}/>
+          <Row theme={theme} icon="info" label={t("aboutUs")} color="#A78BFA" onClick={() => goto("about")}/>
         </Group>
 
         {!user.guest && (
-          <Group>
-            <Row icon="logout" label={t("signOut")} danger color={theme.bad} onClick={onSignOut} right={null}/>
+          <Group theme={theme}>
+            <Row theme={theme} icon="logout" label={t("signOut")} danger color={theme.bad} onClick={onSignOut} right={null}/>
           </Group>
         )}
 

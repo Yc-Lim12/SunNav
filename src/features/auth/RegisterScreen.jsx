@@ -5,6 +5,7 @@ import { Btn, Input, ScreenHeader } from "../../components/ui.jsx";
 export function RegisterScreen({ theme, t, onDone, goLogin }) {
   const [f, setF] = React.useState({ name: "", sid: "", email: "", program: "Diploma in IT", pw: "", pw2: "", agree: false });
   function set(k, v) { setF(p => ({ ...p, [k]: v })); }
+  const mismatch = f.pw !== f.pw2;
   return (
     <div style={{ position: "absolute", inset: 0, background: theme.bg, color: theme.text, overflow: "auto" }}>
       <ScreenHeader theme={theme} title={t("createAcct")} onBack={goLogin} large/>
@@ -19,7 +20,8 @@ export function RegisterScreen({ theme, t, onDone, goLogin }) {
           <input type="checkbox" checked={f.agree} onChange={(e)=>set("agree",e.target.checked)} style={{ marginTop: 2, accentColor: theme.primary }}/>
           <span>{t("iAgree")}</span>
         </label>
-        <Btn theme={theme} full disabled={!f.agree} onClick={() => onDone(f.sid || "25064627")}>{t("register")}</Btn>
+        {mismatch && f.pw2 && <div role="alert" style={{ color: theme.bad, fontSize: 13, fontWeight: 600, marginBottom: 12 }}>{t("passwordMismatch")}</div>}
+        <Btn theme={theme} full disabled={!f.agree || mismatch} onClick={() => onDone({ name: f.name, sid: f.sid, program: f.program })}>{t("register")}</Btn>
         <div style={{ textAlign: "center", marginTop: 18, fontSize: 14, color: theme.sub }}>
           {t("haveAcct")}{" "}
           <button onClick={goLogin} style={{ background: "transparent", border: "none", color: theme.link, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>{t("signIn")}</button>

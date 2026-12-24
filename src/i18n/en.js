@@ -413,4 +413,8 @@ export default {
   act3Sub: "+2 pts • Today",
   act4Title: "Met Wei Ling at Starbucks",
   act4Sub: "Yesterday",
+  // Errors
+  errorTitle: "This screen ran into a problem",
+  errorBack: "Back to Home",
+  passwordMismatch: "Passwords don't match",
 };

@@ -1,10 +1,9 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { PhotoPlaceholder, StatusPill } from "../../components/ui.jsx";
+import { pressable } from "../../lib/pressable.js";
 
-export function HomeScreenNavy({ theme, t, user, lang, tweaks, goto, addPoints }) {
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? t("goodMorning") : hour < 18 ? t("goodAfternoon") : t("goodEvening");
+export function HomeScreenNavy({ theme, t, user, tweaks, goto, addPoints, hasUnread }) {
   const isGuest = user.guest;
 
   // Tier system
@@ -31,7 +30,7 @@ export function HomeScreenNavy({ theme, t, user, lang, tweaks, goto, addPoints }
       {/* Top bar */}
       <div style={{ padding: "56px 20px 8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button onClick={() => goto("profile")} style={{
+          <button aria-label={t("profile")} onClick={() => goto("profile")} style={{
             width: 38, height: 38, borderRadius: "50%",
             background: user.avatarColor && !isGuest
               ? `linear-gradient(135deg, ${user.avatarColor}, ${user.avatarColor}AA)`
@@ -42,20 +41,20 @@ export function HomeScreenNavy({ theme, t, user, lang, tweaks, goto, addPoints }
           }}>{isGuest ? "?" : user.name[0]}</button>
           <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: -0.5, color: theme.text }}>SunNav</div>
         </div>
-        <button onClick={() => goto("notifications")} style={{
+        <button aria-label={t("notifications")} onClick={() => goto("notifications")} style={{
           width: 38, height: 38, borderRadius: 12, border: "none",
           background: "transparent", color: theme.text, cursor: "pointer",
           display: "grid", placeItems: "center", position: "relative",
         }}>
           <Icon name="bell" size={22}/>
-          <span style={{ position: "absolute", top: 7, right: 7, width: 8, height: 8, borderRadius: 4, background: theme.accent, border: `2px solid ${theme.bg}` }}/>
+          {hasUnread && <span style={{ position: "absolute", top: 7, right: 7, width: 8, height: 8, borderRadius: 4, background: theme.accent, border: `2px solid ${theme.bg}` }}/>}
         </button>
       </div>
 
       {/* Tier card */}
       {tweaks.gamification && !isGuest && (
         <div style={{ padding: "12px 20px 0" }}>
-          <div onClick={() => goto("rewards")} style={{
+          <div {...pressable(() => goto("rewards"))} style={{
             background: `linear-gradient(135deg, ${theme.primary} 0%, ${theme.primaryDeep} 100%)`,
             color: "#fff", borderRadius: 18, padding: "16px 18px",
             position: "relative", overflow: "hidden", cursor: "pointer",
@@ -89,7 +88,7 @@ export function HomeScreenNavy({ theme, t, user, lang, tweaks, goto, addPoints }
       {/* Guest tier alternative */}
       {isGuest && (
         <div style={{ padding: "10px 20px 0" }}>
-          <div onClick={() => goto("login")} style={{
+          <div {...pressable(() => goto("login"))} style={{
             background: `linear-gradient(135deg, ${theme.primary} 0%, ${theme.primaryDeep} 100%)`,
             color: "#fff", borderRadius: 18, padding: "20px",
             display: "flex", alignItems: "center", gap: 14, cursor: "pointer",
@@ -130,7 +129,7 @@ export function HomeScreenNavy({ theme, t, user, lang, tweaks, goto, addPoints }
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {liveSpaces.map(s => (
-            <div key={s.id} onClick={() => goto("seatfinder")} style={{
+            <div key={s.id} {...pressable(() => goto("seatfinder"))} style={{
               background: theme.surface, borderRadius: 16, padding: 12,
               border: `1px solid ${theme.border}`, cursor: "pointer",
               display: "flex", gap: 12, alignItems: "center",
@@ -179,7 +178,7 @@ export function HomeScreenNavy({ theme, t, user, lang, tweaks, goto, addPoints }
 
 export function QACardCompact({ theme, icon, iconBg, iconColor, title, onClick }) {
   return (
-    <div onClick={onClick} style={{
+    <div {...pressable(onClick)} style={{
       background: theme.surface, padding: "12px 8px", borderRadius: 14,
       border: `1px solid ${theme.border}`, cursor: "pointer",
       display: "flex", flexDirection: "column", alignItems: "center", gap: 8, textAlign: "center",

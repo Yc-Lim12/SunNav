@@ -1,9 +1,11 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { Card, ScreenHeader } from "../../components/ui.jsx";
+import { dayKey } from "../../app/session.js";
+import { useToast } from "../../hooks/useToast.js";
 
 // ---- LIBRARY BOOKING ----
-export function LibraryBookingScreen({ theme, t, goto, addPoints }) {
+export function LibraryBookingScreen({ theme, t, user, goto, session, dispatch }) {
   const rooms = [
     { id: "GDR-A", name: "Group Discussion Room A", capacity: 6, icon: "users" },
     { id: "GDR-B", name: "Group Discussion Room B", capacity: 8, icon: "users" },
@@ -19,8 +21,11 @@ export function LibraryBookingScreen({ theme, t, goto, addPoints }) {
 
   const [selectedDay, setSelectedDay] = React.useState(0);
   const [selectedSlot, setSelectedSlot] = React.useState(null);
-  const [bookings, setBookings] = React.useState({});
-  const [toast, setToast] = React.useState("");
+  const { bookings } = session;
+  const [toast, showToast] = useToast(2600);
+
+  // Keyed by date, not by position in the week, so a booking stays on its day.
+  const bookingKey = (roomId, slotIdx) => `${dayKey(days[selectedDay])}/${slotIdx}/${roomId}`;
 
   // Deterministic "already booked" slots, for realism
   function isPreBooked(roomId, dayIdx, slotIdx) {
@@ -29,12 +34,9 @@ export function LibraryBookingScreen({ theme, t, goto, addPoints }) {
   }
 
   function bookRoom(room, slotIdx) {
-    const key = `${selectedDay}-${slotIdx}-${room.id}`;
-    if (bookings[key] || isPreBooked(room.id, selectedDay, slotIdx)) return;
-    setBookings(prev => ({ ...prev, [key]: true }));
-    addPoints && addPoints(15);
-    setToast(t("roomBooked"));
-    setTimeout(() => setToast(""), 2600);
+    if (isPreBooked(room.id, selectedDay, slotIdx)) return;
+    dispatch({ type: "bookRoom", key: bookingKey(room.id, slotIdx) });
+    showToast(user.guest ? t("booked") : t("roomBooked"));
   }
 
   return (
@@ -94,8 +96,7 @@ export function LibraryBookingScreen({ theme, t, goto, addPoints }) {
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {rooms.map(r => {
-              const key = `${selectedDay}-${selectedSlot}-${r.id}`;
-              const taken = bookings[key] || isPreBooked(r.id, selectedDay, selectedSlot);
+              const taken = bookings[bookingKey(r.id, selectedSlot)] || isPreBooked(r.id, selectedDay, selectedSlot);
               return (
                 <div key={r.id} style={{
                   display: "flex", alignItems: "center", gap: 12,

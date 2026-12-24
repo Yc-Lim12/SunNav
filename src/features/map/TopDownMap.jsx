@@ -1,5 +1,6 @@
 import React from "react";
 import { PHONE_H, PHONE_W } from "../../components/PhoneFrame.jsx";
+import { pressable } from "../../lib/pressable.js";
 
 export function TopDownMap({ theme, layers, onSelect, selected, zones, navTarget }) {
   // 2D variant — abstract floor plan, pannable & zoomable
@@ -21,14 +22,20 @@ export function TopDownMap({ theme, layers, onSelect, selected, zones, navTarget
   function onPointerDown(e) {
     dragRef.current = { startX: e.clientX, startY: e.clientY, origX: view.x, origY: view.y };
     movedRef.current = false;
-    e.currentTarget.setPointerCapture(e.pointerId);
   }
   function onPointerMove(e) {
     if (!dragRef.current) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
-    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) movedRef.current = true;
-    setView(v => ({ ...v, x: dragRef.current.origX + dx, y: dragRef.current.origY + dy }));
+    if (!movedRef.current) {
+      if (Math.abs(dx) <= 4 && Math.abs(dy) <= 4) return;
+      // Capture only once it is really a drag: capturing on press redirects the
+      // click to this container, so rooms and zoom buttons never receive it.
+      movedRef.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    const { origX, origY } = dragRef.current;
+    setView(v => ({ ...v, x: origX + dx, y: origY + dy }));
   }
   function onPointerUp() {
     dragRef.current = null;
@@ -49,6 +56,7 @@ export function TopDownMap({ theme, layers, onSelect, selected, zones, navTarget
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
       onPointerLeave={onPointerUp}
       onDoubleClick={resetView}
       style={{ width: "100%", height: "100%", overflow: "hidden", touchAction: "none", cursor: dragRef.current ? "grabbing" : "grab" }}
@@ -74,7 +82,7 @@ export function TopDownMap({ theme, layers, onSelect, selected, zones, navTarget
         </g>
 
         {rooms.map(r => (
-          <g key={r.id} onClick={() => selectRoom(r.id)} style={{ cursor: "pointer" }}>
+          <g key={r.id} {...pressable(() => selectRoom(r.id))} aria-label={zones[r.id].name} style={{ cursor: "pointer" }}>
             <rect x={r.x} y={r.y} width={r.w} height={r.h} rx="10"
               fill={r.color + "22"} stroke={selected === r.id ? r.color : r.color + "88"} strokeWidth={selected === r.id ? 3 : 1.5}/>
             <text x={r.x + r.w/2} y={r.y + r.h/2} textAnchor="middle" fontSize="13" fontWeight="700" fill={theme.text}>{zones[r.id].name}</text>
@@ -131,14 +139,14 @@ export function TopDownMap({ theme, layers, onSelect, selected, zones, navTarget
       </svg>
 
       {/* Zoom controls */}
-      <div style={{ position: "absolute", right: 12, bottom: 170, zIndex: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-        <button onClick={(e) => { e.stopPropagation(); zoomBy(0.25); }} style={{
+      <div onDoubleClick={(e) => e.stopPropagation()} style={{ position: "absolute", right: 12, bottom: 170, zIndex: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+        <button onClick={(e) => { e.stopPropagation(); zoomBy(0.25); }} aria-label="Zoom in" style={{
           width: 36, height: 36, borderRadius: 10, border: `1px solid ${theme.dark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.08)"}`,
           background: theme.dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.9)",
           color: theme.text, cursor: "pointer", display: "grid", placeItems: "center",
           backdropFilter: "blur(20px)", fontSize: 18, fontWeight: 800,
         }}>+</button>
-        <button onClick={(e) => { e.stopPropagation(); zoomBy(-0.25); }} style={{
+        <button onClick={(e) => { e.stopPropagation(); zoomBy(-0.25); }} aria-label="Zoom out" style={{
           width: 36, height: 36, borderRadius: 10, border: `1px solid ${theme.dark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.08)"}`,
           background: theme.dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.9)",
           color: theme.text, cursor: "pointer", display: "grid", placeItems: "center",

@@ -1,6 +1,6 @@
 import React from "react";
 
-export function QRCodeBox({ data, theme, size = 160 }) {
+export function QRCodeBox({ data, size = 160 }) {
   const grid = 14;
   let seed = 0;
   for (let i = 0; i < data.length; i++) seed = (seed * 31 + data.charCodeAt(i)) >>> 0;

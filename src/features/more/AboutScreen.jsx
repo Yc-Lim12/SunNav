@@ -4,7 +4,7 @@ import { Icon } from "../../components/Icon.jsx";
 import { Card, ScreenHeader, SunwayLogo } from "../../components/ui.jsx";
 
 // ---- ABOUT ----
-export function AboutScreen({ theme, t, goto, lang }) {
+export function AboutScreen({ theme, t, goto }) {
   const [tab, setTab] = React.useState("about");
   return (
     <div style={{ position: "absolute", inset: 0, background: theme.bg, color: theme.text, overflow: "auto", paddingBottom: 60 }}>

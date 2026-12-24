@@ -1,11 +1,12 @@
 import React from "react";
 import { Icon } from "./Icon.jsx";
+import { pressable } from "../lib/pressable.js";
 
 // Shared UI primitives — Card, Button, Sheet, Pill, etc.
 
 export function Card({ children, theme, style, onClick, padding = 16, ...rest }) {
   return (
-    <div onClick={onClick} style={{
+    <div {...pressable(onClick)} style={{
       background: theme.surface,
       borderRadius: 18,
       padding,
@@ -38,7 +39,7 @@ export function Pill({ children, theme, active, onClick, icon, style }) {
   );
 }
 
-export function Btn({ children, theme, onClick, variant = "primary", icon, full, style, disabled }) {
+export function Btn({ children, theme, onClick, variant = "primary", icon, full, style, disabled, href }) {
   const base = {
     display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8,
     padding: "13px 18px",
@@ -56,6 +57,8 @@ export function Btn({ children, theme, onClick, variant = "primary", icon, full,
     ghost: { background: "transparent", color: theme.link },
     danger: { background: theme.bad, color: "#fff" },
   };
+  // With an href it is a real link (e.g. tel:), styled the same.
+  if (href) return <a href={href} style={{ ...base, textDecoration: "none", lineHeight: "normal", ...variants[variant], ...style }}>{icon}{children}</a>;
   return <button disabled={disabled} onClick={onClick} style={{ ...base, ...variants[variant], ...style }}>{icon}{children}</button>;
 }
 
@@ -97,7 +100,7 @@ export function ScreenHeader({ theme, title, onBack, right, subtitle, large = fa
       background: theme.bg,
     }}>
       {onBack && (
-        <button onClick={onBack} style={{
+        <button aria-label="Back" onClick={onBack} style={{
           width: 38, height: 38, borderRadius: 12, border: "none",
           background: theme.elev, color: theme.text, cursor: "pointer",
           display: "grid", placeItems: "center",
@@ -184,7 +187,7 @@ export function LangPicker({ lang, setLang, compact, theme }) {
 
 export function Switch({ theme, checked, onChange }) {
   return (
-    <button onClick={onChange} style={{
+    <button type="button" role="switch" aria-checked={!!checked} onClick={(e) => { e.stopPropagation(); onChange(); }} style={{
       width: 44, height: 26, borderRadius: 999, padding: 2, border: "none",
       background: checked ? theme.primary : theme.border,
       cursor: "pointer", transition: "background 0.2s",
@@ -244,7 +247,7 @@ export function SunwayLogo({ theme, variant }) {
 // SunNav Navy — Home screen with tier card, pastel pills, photo cards, FAB, LIVE NOW
 
 // Pastel status pill — mint/peach/coral instead of flat green/red dots
-export function StatusPill({ kind, theme, children }) {
+export function StatusPill({ kind, children }) {
   const kinds = {
     quiet:    { bg: "#D1FAE5", fg: "#047857", dot: "#10B981" },
     moderate: { bg: "#FFEAD5", fg: "#9A3412", dot: "#F97316" },

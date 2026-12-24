@@ -2,29 +2,36 @@ import * as THREE from "three";
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { PANO_SCENES, generatePanoTexture } from "./panoScenes.js";
+import { disposeScene } from "../../lib/disposeScene.js";
 
 // === COMPONENT ===
-export function StreetView360({ theme, t, location, onClose }) {
+function initialSceneId(location) {
+  if (PANO_SCENES[location?.id]) return location.id;
+  const name = location?.name?.toLowerCase() || "";
+  return Object.keys(PANO_SCENES).find(k => name.includes(k)) || "foyer";
+}
+
+export function StreetView360({ t, location, onClose }) {
   const mountRef = React.useRef(null);
   const stateRef = React.useRef({});
-  const [currentScene, setCurrentScene] = React.useState("foyer");
+  const [currentScene, setCurrentScene] = React.useState(() => initialSceneId(location));
   const [loading, setLoading] = React.useState(true);
+  const [unavailable, setUnavailable] = React.useState(false);
   const [showHelp, setShowHelp] = React.useState(true);
 
-  // Pick initial scene from location.id if matching
-  React.useEffect(() => {
-    if (location && location.id && PANO_SCENES[location.id]) {
-      setCurrentScene(location.id);
-    } else if (location && location.name) {
-      // Try to match by lowercase contains
-      const slug = location.name.toLowerCase();
-      const match = Object.keys(PANO_SCENES).find(k => slug.includes(k));
-      if (match) setCurrentScene(match);
-    }
-  }, [location]);
+  // Show the loading overlay briefly, then switch.
+  const switchTimer = React.useRef(null);
+  function goToScene(id) {
+    if (id === currentScene) return;
+    setLoading(true);
+    clearTimeout(switchTimer.current);
+    switchTimer.current = setTimeout(() => setCurrentScene(id), 200);
+  }
+  const goToSceneRef = React.useRef(null);
+  goToSceneRef.current = goToScene;
+  React.useEffect(() => () => clearTimeout(switchTimer.current), []);
 
   React.useEffect(() => {
-    
     const mount = mountRef.current;
     if (!mount) return;
 
@@ -34,7 +41,15 @@ export function StreetView360({ theme, t, location, onClose }) {
     camera.position.set(0, 0, 0.01);
     camera.target = new THREE.Vector3(0, 0, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch (error) {
+      console.warn("360 view unavailable", error);
+      setLoading(false);
+      setUnavailable(true);
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(W, H);
     mount.appendChild(renderer.domElement);
@@ -61,7 +76,8 @@ export function StreetView360({ theme, t, location, onClose }) {
       const s = PANO_SCENES[sceneId];
       if (!s) return;
       // Clear hotspots
-      while (hotspotGroup.children.length) hotspotGroup.remove(hotspotGroup.children[0]);
+      disposeScene(hotspotGroup);
+      hotspotGroup.clear();
 
       const applyTexture = (tex) => {
         if (sphereMat.map) sphereMat.map.dispose();
@@ -134,21 +150,19 @@ export function StreetView360({ theme, t, location, onClose }) {
       });
     }
 
-    loadScene(currentScene);
-
     // Pointer controls
     function onDown(e) {
       isDown = true;
-      onPointerDownMouseX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
-      onPointerDownMouseY = e.clientY || (e.touches && e.touches[0].clientY) || 0;
+      onPointerDownMouseX = e.clientX;
+      onPointerDownMouseY = e.clientY;
       onMouseDownLon = lon;
       onMouseDownLat = lat;
       mount.style.cursor = "grabbing";
     }
     function onMove(e) {
       if (!isDown) return;
-      const x = e.clientX || (e.touches && e.touches[0].clientX) || 0;
-      const y = e.clientY || (e.touches && e.touches[0].clientY) || 0;
+      const x = e.clientX;
+      const y = e.clientY;
       lon = (onPointerDownMouseX - x) * 0.25 + onMouseDownLon;
       lat = (y - onPointerDownMouseY) * 0.25 + onMouseDownLat;
       lat = Math.max(-85, Math.min(85, lat));
@@ -180,10 +194,7 @@ export function StreetView360({ theme, t, location, onClose }) {
         let obj = hits[0].object;
         while (obj && !obj.userData.hotspot) obj = obj.parent;
         if (obj && obj.userData.hotspot) {
-          setLoading(true);
-          setTimeout(() => {
-            setCurrentScene(obj.userData.hotspot.to);
-          }, 250);
+          goToSceneRef.current(obj.userData.hotspot.to);
         }
       }
     }
@@ -191,12 +202,9 @@ export function StreetView360({ theme, t, location, onClose }) {
     mount.addEventListener("pointerdown", onDown);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     mount.addEventListener("wheel", onWheel, { passive: false });
     mount.addEventListener("click", onClick);
-    // Touch
-    mount.addEventListener("touchstart", onDown);
-    mount.addEventListener("touchmove", onMove);
-    mount.addEventListener("touchend", onUp);
 
     // Animate
     let raf;
@@ -224,6 +232,7 @@ export function StreetView360({ theme, t, location, onClose }) {
 
     function onResize() {
       const W2 = mount.clientWidth, H2 = mount.clientHeight;
+      if (!W2 || !H2) return;
       camera.aspect = W2 / H2;
       camera.updateProjectionMatrix();
       renderer.setSize(W2, H2);
@@ -239,18 +248,18 @@ export function StreetView360({ theme, t, location, onClose }) {
       mount.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
       mount.removeEventListener("wheel", onWheel);
       mount.removeEventListener("click", onClick);
-      mount.removeEventListener("touchstart", onDown);
-      mount.removeEventListener("touchmove", onMove);
-      mount.removeEventListener("touchend", onUp);
+      disposeScene(scene);
       renderer.dispose();
-      if (sphereMat.map) sphereMat.map.dispose();
+      renderer.forceContextLoss();
+      stateRef.current = {};
       if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
     };
   }, []);
 
-  // Switch scene when currentScene changes (after initial mount)
+  // Loads the first scene and every later one
   React.useEffect(() => {
     if (stateRef.current.loadScene) {
       stateRef.current.loadScene(currentScene);
@@ -271,7 +280,8 @@ export function StreetView360({ theme, t, location, onClose }) {
       position: "absolute", inset: 0, zIndex: 300, background: "#000",
       color: "#fff", animation: "sv360FadeIn 0.25s ease-out",
     }}>
-      <div ref={mountRef} style={{ position: "absolute", inset: 0, cursor: "grab" }}/>
+      <div ref={mountRef} style={{ position: "absolute", inset: 0, cursor: "grab", touchAction: "none" }}/>
+      {unavailable && <div role="alert" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 40, textAlign: "center", fontSize: 14, fontWeight: 600 }}>{t("errorTitle")}</div>}
 
       {/* Loading overlay */}
       {loading && (
@@ -298,7 +308,7 @@ export function StreetView360({ theme, t, location, onClose }) {
         background: "linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 100%)",
         display: "flex", alignItems: "flex-start", gap: 10,
       }}>
-        <button onClick={onClose} style={{
+        <button aria-label="Close" onClick={onClose} style={{
           width: 38, height: 38, borderRadius: 12, border: "none",
           background: "rgba(255,255,255,0.18)", color: "#fff", cursor: "pointer",
           backdropFilter: "blur(16px)",
@@ -329,7 +339,7 @@ export function StreetView360({ theme, t, location, onClose }) {
         {sceneList.map(s => {
           const active = s.id === currentScene;
           return (
-            <button key={s.id} onClick={() => { if (s.id !== currentScene) { setLoading(true); setTimeout(() => setCurrentScene(s.id), 200); } }} style={{
+            <button key={s.id} onClick={() => goToScene(s.id)} style={{
               flexShrink: 0,
               padding: "10px 14px", borderRadius: 12,
               background: active ? "#fff" : "rgba(0,0,0,0.55)",

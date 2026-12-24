@@ -3,14 +3,9 @@ import { Icon } from "../../components/Icon.jsx";
 import { Btn, Card, Input, ScreenHeader, Switch } from "../../components/ui.jsx";
 
 // ---- FRIEND RADAR ----
-export function FriendRadarScreen({ theme, t, goto, user }) {
+export function FriendRadarScreen({ theme, t, goto, user, session, dispatch }) {
   const [sharing, setSharing] = React.useState(true);
-  const [friends, setFriends] = React.useState([
-    { name: "Liong Wei Ling", loc: "Library L2", dist: 60, angle: 30, color: "#60A5FA", online: true },
-    { name: "Danny Lim", loc: "Fresco Cafe", dist: 150, angle: 130, color: "#EC4899", online: true },
-    { name: "Ngan Ming En", loc: "Foyer", dist: 100, angle: 230, color: "#A78BFA", online: true },
-    { name: "Yio Ly Ern", loc: "Cafeteria", dist: 200, angle: 320, color: "#F59E0B", online: false },
-  ]);
+  const { friends } = session;
   const [showAdd, setShowAdd] = React.useState(false);
   const [friendIdInput, setFriendIdInput] = React.useState("");
   const [copied, setCopied] = React.useState(false);
@@ -19,22 +14,23 @@ export function FriendRadarScreen({ theme, t, goto, user }) {
   const visibleFriends = friends.filter(f => f.angle !== undefined);
 
   function sendRequest() {
-    const id = friendIdInput.trim();
-    if (!id) return;
-    setFriends(prev => [...prev, { name: id, pending: true, color: theme.sub }]);
+    dispatch({ type: "requestFriend", code: friendIdInput });
     setFriendIdInput("");
   }
 
-  function copyMyCode() {
-    const code = user?.sid || "—";
-    if (navigator.clipboard) navigator.clipboard.writeText(code);
+  async function copyMyCode() {
+    try {
+      await navigator.clipboard.writeText(user.sid);
+    } catch {
+      return; // blocked or unsupported: don't claim it was copied
+    }
     setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
   }
-
-  function removeFriend(name) {
-    setFriends(prev => prev.filter(f => f.name !== name));
-  }
+  React.useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 1800);
+    return () => clearTimeout(id);
+  }, [copied]);
 
   return (
     <div style={{ position: "absolute", inset: 0, background: theme.bg, color: theme.text, overflow: "auto", paddingBottom: 100 }}>
@@ -73,10 +69,9 @@ export function FriendRadarScreen({ theme, t, goto, user }) {
             mixBlendMode: theme.dark ? "screen" : "multiply",
           }}/>
           {/* Compass labels */}
-          {[["N",-2,150,0],["E",150,-2,90],["S",-2,-150,180],["W",-150,-2,270]].map(([l,x,y,a]) => (
+          {[["N",-2,150],["E",150,-2],["S",-2,-150],["W",-150,-2]].map(([l,x,y]) => (
             <div key={l} style={{
               position: "absolute", left: 150 + x - 8, top: 150 + y - 8,
-              transform: `rotate(${0}deg)`,
               width: 20, fontSize: 11, fontWeight: 800, color: theme.sub, textAlign: "center",
             }}>{l}</div>
           ))}
@@ -97,7 +92,7 @@ export function FriendRadarScreen({ theme, t, goto, user }) {
             const x = 150 + Math.cos(rad) * dist;
             const y = 150 - Math.sin(rad) * dist;
             return (
-              <div key={f.name} style={{
+              <div key={f.id} style={{
                 position: "absolute", left: x - 22, top: y - 22,
                 width: 44, height: 44, borderRadius: "50%",
                 background: f.color, border: "3px solid #fff",
@@ -126,13 +121,13 @@ export function FriendRadarScreen({ theme, t, goto, user }) {
         </div>
         <Card theme={theme} padding={0}>
           {friends.map((f, i) => (
-            <div key={f.name} style={{
+            <div key={f.id} style={{
               display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
               borderBottom: i < friends.length - 1 ? `1px solid ${theme.border}` : "none",
               opacity: f.pending ? 0.6 : 1,
             }}>
               <div style={{
-                width: 40, height: 40, borderRadius: "50%", background: f.color,
+                width: 40, height: 40, borderRadius: "50%", background: f.color || theme.sub,
                 display: "grid", placeItems: "center", color: "#fff", fontWeight: 700,
                 position: "relative",
               }}>{f.name[0]}
@@ -149,7 +144,7 @@ export function FriendRadarScreen({ theme, t, goto, user }) {
                   fontSize: 12, fontWeight: 700, cursor: "pointer",
                 }}>{t("meetHere")}</button>
               )}
-              <button onClick={() => setConfirmRemove(f)} style={{
+              <button aria-label={`${t("removeFriendConfirm")} ${f.name}`} onClick={() => setConfirmRemove(f)} style={{
                 background: "transparent", border: "none", color: theme.sub,
                 width: 28, height: 28, display: "grid", placeItems: "center",
                 borderRadius: "50%", cursor: "pointer", flexShrink: 0,
@@ -184,7 +179,7 @@ export function FriendRadarScreen({ theme, t, goto, user }) {
               <div>
                 <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: 1 }}>{user?.sid || "—"}</div>
               </div>
-              <button onClick={copyMyCode} style={{
+              <button disabled={!user.sid} onClick={copyMyCode} style={{
                 background: copied ? theme.good : theme.primary, border: "none", color: "#fff",
                 padding: "8px 14px", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer",
               }}>{copied ? t("copiedCode") : t("copyCode")}</button>
@@ -227,7 +222,7 @@ export function FriendRadarScreen({ theme, t, goto, user }) {
                 flex: 1, background: theme.elev, border: `1px solid ${theme.border}`, color: theme.text,
                 padding: "12px 0", borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: "pointer",
               }}>{t("cancel")}</button>
-              <button onClick={() => { removeFriend(confirmRemove.name); setConfirmRemove(null); }} style={{
+              <button onClick={() => { dispatch({ type: "removeFriend", id: confirmRemove.id }); setConfirmRemove(null); }} style={{
                 flex: 1, background: theme.bad, border: "none", color: "#fff",
                 padding: "12px 0", borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: "pointer",
               }}>{t("removeFriendConfirm")}</button>

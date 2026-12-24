@@ -1,6 +1,7 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { ScreenHeader } from "../../components/ui.jsx";
+import { pressable } from "../../lib/pressable.js";
 
 // ---- FAQ ----
 export function FAQScreen({ theme, t, goto }) {
@@ -24,7 +25,7 @@ export function FAQScreen({ theme, t, goto }) {
       <ScreenHeader theme={theme} title={t("faq")} onBack={() => goto("more")} subtitle={t("faqIntro")}/>
       <div style={{ padding: "0 16px" }}>
         {faqs.map((f, i) => (
-          <div key={i} onClick={() => setOpen(open === i ? -1 : i)} style={{
+          <div key={i} {...pressable(() => setOpen(open === i ? -1 : i))} style={{
             background: theme.surface, borderRadius: 14,
             marginBottom: 8, border: `1px solid ${theme.border}`,
             cursor: "pointer", overflow: "hidden",
@@ -40,7 +41,7 @@ export function FAQScreen({ theme, t, goto }) {
             )}
           </div>
         ))}
-        <div onClick={() => goto("feedback")} style={{
+        <div {...pressable(() => goto("feedback"))} style={{
           display: "flex", alignItems: "center", gap: 12,
           background: theme.surface, borderRadius: 14, border: `1px solid ${theme.border}`,
           padding: "14px 14px", marginTop: 16, cursor: "pointer",

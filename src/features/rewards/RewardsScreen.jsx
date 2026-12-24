@@ -3,16 +3,17 @@ import { Icon } from "../../components/Icon.jsx";
 import { Btn, Card, ScreenHeader } from "../../components/ui.jsx";
 import { QRCodeBox } from "./QRCodeBox.jsx";
 import { generateRedeemCode } from "./redeemCode.js";
+import { dayKey } from "../../app/session.js";
+import { pressable } from "../../lib/pressable.js";
 
-export function RewardsScreen({ theme, t, user, goto, addPoints }) {
+export function RewardsScreen({ theme, t, user, goto, addPoints, session, dispatch }) {
   const [view, setView] = React.useState("overview");
   const [cat, setCat] = React.useState("all");
-  const [missionDone, setMissionDone] = React.useState({ checkin: false, seat: false, nav: false, share: false });
   const [countdown, setCountdown] = React.useState("--:--:--");
   const [confirmReward, setConfirmReward] = React.useState(null);
   const [successReward, setSuccessReward] = React.useState(null);
   const [redeemCode, setRedeemCode] = React.useState("");
-  const [vouchers, setVouchers] = React.useState([]);
+  const { vouchers } = session;
   const isGuest = user.guest;
 
   const rewards = [
@@ -46,20 +47,21 @@ export function RewardsScreen({ theme, t, user, goto, addPoints }) {
     { k: "share", label: t("missionShare"), pts: 5, icon: "users", color: theme.rose },
   ];
 
+  const today = dayKey();
+  const isDone = (m) => session.missions[m.k] === today;
+  const doneCount = missions.filter(isDone).length;
+
   function completeMission(m) {
-    if (missionDone[m.k]) return;
-    setMissionDone(prev => ({ ...prev, [m.k]: true }));
-    addPoints(m.pts);
+    dispatch({ type: "completeMission", key: m.k, points: m.pts, day: today });
   }
 
   function redeemReward(r) {
     if (user.points < r.pts) return;
-    addPoints(-r.pts);
-    setConfirmReward(null);
     const code = generateRedeemCode();
+    dispatch({ type: "redeem", reward: r, code });
+    setConfirmReward(null);
     setRedeemCode(code);
     setSuccessReward(r);
-    setVouchers(prev => [{ id: Date.now(), reward: r, code }, ...prev]);
   }
 
   function openVoucher(v) {
@@ -146,7 +148,7 @@ export function RewardsScreen({ theme, t, user, goto, addPoints }) {
               {t("redeemSuccessBody").replace("{vendor}", successReward.vendor)}
             </div>
             <div style={{ marginTop: 16 }}>
-              <QRCodeBox data={redeemCode} theme={theme} size={160}/>
+              <QRCodeBox data={redeemCode} size={160}/>
               <div style={{ fontSize: 11, fontWeight: 700, color: theme.sub, textTransform: "uppercase", letterSpacing: 1, marginTop: 10 }}>{t("redemptionCode")}</div>
               <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: 2, marginTop: 2, fontFamily: "monospace" }}>{redeemCode}</div>
             </div>
@@ -298,7 +300,7 @@ export function RewardsScreen({ theme, t, user, goto, addPoints }) {
             { l: t("pointsHistory"), i: "calendar", c: "#7C3AED", onClick: () => setView("history") },
             { l: t("missionsLabel"), i: "trophy", c: theme.accent, onClick: () => document.getElementById("daily-missions-card")?.scrollIntoView({ behavior: "smooth", block: "center" }) },
           ].map((a, i) => (
-            <div key={i} onClick={a.onClick} style={{ textAlign: "center", cursor: "pointer" }}>
+            <div key={i} {...pressable(a.onClick)} style={{ textAlign: "center", cursor: "pointer" }}>
               <div style={{
                 width: "100%", aspectRatio: "1", borderRadius: 14, background: `${a.c}1A`, color: a.c,
                 display: "grid", placeItems: "center", marginBottom: 6,
@@ -359,16 +361,16 @@ export function RewardsScreen({ theme, t, user, goto, addPoints }) {
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 2, marginBottom: 12 }}>
             <div style={{ fontSize: 12, color: theme.sub }}>{t("dailyMissionsSub")}</div>
-            <div style={{ fontSize: 12, fontWeight: 800, color: theme.good }}>{Object.values(missionDone).filter(Boolean).length}/{missions.length} {t("missionDone")}</div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: theme.good }}>{doneCount}/{missions.length} {t("missionDone")}</div>
           </div>
           <div style={{ height: 5, borderRadius: 3, background: theme.border, overflow: "hidden", marginBottom: 12 }}>
-            <div style={{ width: `${(Object.values(missionDone).filter(Boolean).length / missions.length) * 100}%`, height: "100%", borderRadius: 3, background: theme.good, transition: "width 0.3s" }}/>
+            <div style={{ width: `${(doneCount / missions.length) * 100}%`, height: "100%", borderRadius: 3, background: theme.good, transition: "width 0.3s" }}/>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             {missions.map(m => {
-              const done = missionDone[m.k];
+              const done = isDone(m);
               return (
-                <div key={m.k} onClick={() => completeMission(m)} style={{
+                <div key={m.k} {...pressable(() => completeMission(m))} style={{
                   background: theme.elev, borderRadius: 14, padding: 12, cursor: done ? "default" : "pointer",
                   border: `1px solid ${theme.border}`,
                 }}>
@@ -396,7 +398,7 @@ export function RewardsScreen({ theme, t, user, goto, addPoints }) {
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {vouchers.map(v => (
-                <button key={v.id} onClick={() => openVoucher(v)} style={{
+                <button key={v.code} onClick={() => openVoucher(v)} style={{
                   display: "flex", alignItems: "center", gap: 12, cursor: "pointer",
                   background: theme.elev, border: "none", borderRadius: 12, padding: "10px 12px",
                   width: "100%", textAlign: "left", font: "inherit", color: theme.text,
@@ -435,7 +437,7 @@ export function RewardsScreen({ theme, t, user, goto, addPoints }) {
         )}
 
         {/* Expiring Soon */}
-        <div onClick={() => setView("catalog")} style={{
+        <div {...pressable(() => setView("catalog"))} style={{
           display: "flex", alignItems: "center", gap: 12, marginTop: 14,
           background: `${theme.accent}14`, border: `1px solid ${theme.accent}40`,
           borderRadius: 16, padding: 14, cursor: "pointer",

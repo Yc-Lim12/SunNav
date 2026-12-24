@@ -1,20 +1,21 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { Btn, Card, ScreenHeader } from "../../components/ui.jsx";
+import { useToast } from "../../hooks/useToast.js";
+import { pressable } from "../../lib/pressable.js";
 
 // ---- PROFILE ----
-export function ProfileScreen({ theme, t, user, goto, tweaks, setUser }) {
+export function ProfileScreen({ theme, t, user, goto, tweaks, dispatch }) {
   const variant = tweaks.profileVariant || "gamified";
   const isGuest = user.guest;
   const [editOpen, setEditOpen] = React.useState(false);
-  const [toast, setToast] = React.useState("");
+  const [toast, showToast] = useToast(2200);
   const [achInfo, setAchInfo] = React.useState(null);
 
   function handleSave(updated) {
-    setUser && setUser(u => ({ ...u, ...updated }));
+    dispatch({ type: "updateAvatar", ...updated });
     setEditOpen(false);
-    setToast(t("profileSaved"));
-    setTimeout(() => setToast(""), 2200);
+    showToast(t("profileSaved"));
   }
 
   if (isGuest) {
@@ -106,7 +107,7 @@ export function ProfileScreen({ theme, t, user, goto, tweaks, setUser }) {
               { i: "heart", c: "#94A3B8", n: t("ach7Name"), locked: true, desc: t("ach7Desc") },
               { i: "shield", c: "#94A3B8", n: t("ach8Name"), locked: true, desc: t("ach8Desc") },
             ].map((a,i) => (
-              <div key={i} onClick={() => setAchInfo(a)} style={{
+              <div key={i} {...pressable(() => setAchInfo(a))} style={{
                 aspectRatio: "1", borderRadius: 14,
                 background: a.locked ? theme.elev : `${a.c}1F`,
                 color: a.locked ? theme.sub : a.c,

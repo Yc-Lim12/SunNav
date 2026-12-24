@@ -2,7 +2,7 @@ import React from "react";
 import { FRESCO_SPRITE } from "../../assets/frescoSprite.js";
 import { Icon } from "../../components/Icon.jsx";
 
-export function VideoScrub360({ theme, t, location, onClose }) {
+export function VideoScrub360({ location, onClose }) {
   const cfg = FRESCO_SPRITE;
   const stageRef = React.useRef(null);
   const dragRef = React.useRef({ down: false, startX: 0, startIdx: 0 });
@@ -16,7 +16,7 @@ export function VideoScrub360({ theme, t, location, onClose }) {
     img.onload = () => setLoaded(true);
     img.onerror = () => setLoaded(true); // show anyway; bg will just be blank
     img.src = cfg.url;
-  }, []);
+  }, [cfg.url]);
 
   React.useEffect(() => {
     const id = setTimeout(() => setShowHelp(false), 4500);
@@ -35,14 +35,13 @@ export function VideoScrub360({ theme, t, location, onClose }) {
 
   function onDown(e) {
     dragRef.current.down = true;
-    dragRef.current.startX = (e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0].clientX)) || 0;
+    dragRef.current.startX = e.clientX;
     dragRef.current.startIdx = idx;
     setShowHelp(false);
   }
   function onMove(e) {
     if (!dragRef.current.down) return;
-    const x = (e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0] && e.touches[0].clientX));
-    if (x === undefined) return;
+    const x = e.clientX;
     const stage = stageRef.current;
     const viewW = (stage && stage.getBoundingClientRect().width) || 393;
     const dx = x - dragRef.current.startX;
@@ -57,14 +56,14 @@ export function VideoScrub360({ theme, t, location, onClose }) {
     const up = () => onUp();
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
-    window.addEventListener("touchmove", move, { passive: true });
-    window.addEventListener("touchend", up);
+    window.addEventListener("pointercancel", up);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      window.removeEventListener("touchmove", move);
-      window.removeEventListener("touchend", up);
+      window.removeEventListener("pointercancel", up);
     };
+    // onMove and onUp read only refs and constants, so the first closure stays valid.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pos = frameToPos(idx);
@@ -78,7 +77,6 @@ export function VideoScrub360({ theme, t, location, onClose }) {
       cursor: dragRef.current.down ? "grabbing" : "grab", userSelect: "none", touchAction: "none",
     }}
       onPointerDown={onDown}
-      onTouchStart={onDown}
     >
       {/* Panorama frame */}
       <div style={{
@@ -110,7 +108,7 @@ export function VideoScrub360({ theme, t, location, onClose }) {
         background: "linear-gradient(to bottom, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0) 100%)",
         display: "flex", alignItems: "flex-start", gap: 10,
       }}>
-        <button onClick={onClose} style={{
+        <button aria-label="Close" onClick={onClose} style={{
           width: 38, height: 38, borderRadius: 12, border: "none",
           background: "rgba(255,255,255,0.18)", color: "#fff", cursor: "pointer",
           backdropFilter: "blur(16px)", display: "grid", placeItems: "center", flexShrink: 0,

@@ -3,8 +3,10 @@ import { Icon } from "../../components/Icon.jsx";
 import { Btn, Card, Input, ScreenHeader } from "../../components/ui.jsx";
 import { trCat, trDept, trRole } from "./directoryI18n.js";
 import { DEPTS } from "./staffData.js";
+import { useToast } from "../../hooks/useToast.js";
+import { pressable } from "../../lib/pressable.js";
 
-export function DirectoryScreen({ theme, t, goto, lang }) {
+export function DirectoryScreen({ theme, t, lang }) {
   const [search, setSearch] = React.useState("");
   const [selected, setSelected] = React.useState(null);
   const [openCat, setOpenCat] = React.useState(null);
@@ -56,7 +58,7 @@ export function DirectoryScreen({ theme, t, goto, lang }) {
   }
 
   if (selected) {
-    return <StaffDetail staff={selected} theme={theme} t={t} lang={lang} onBack={() => setSelected(null)} goto={goto}/>;
+    return <StaffDetail staff={selected} theme={theme} t={t} lang={lang} onBack={() => setSelected(null)}/>;
   }
 
   return (
@@ -92,7 +94,7 @@ export function DirectoryScreen({ theme, t, goto, lang }) {
       <div style={{ padding: "0 16px" }}>
         {filtered ? (
           <>
-            {filtered.length > 0 ? filtered.map(s => <StaffRow key={s.name} s={s} onClick={() => setSelected(s)} theme={theme} lang={lang}/>) :
+            {filtered.length > 0 ? filtered.map(s => <StaffRow key={`${s.dept}/${s.email}`} s={s} onClick={() => setSelected(s)} theme={theme} lang={lang}/>) :
               <Card theme={theme} style={{ textAlign: "center", padding: 30 }}>
                 <div style={{ fontSize: 14, color: theme.sub }}>No results for "{search}"</div>
               </Card>}
@@ -101,7 +103,7 @@ export function DirectoryScreen({ theme, t, goto, lang }) {
           <>
             {/* Featured: the student's own school is pinned to the top with an honest reason why */}
             <div style={{ marginBottom: 18 }}>
-              <div onClick={() => toggleDept(sds.name)} style={{
+              <div {...pressable(() => toggleDept(sds.name))} style={{
                 display: "flex", alignItems: "center", gap: 10, marginBottom: 10, padding: "12px 14px",
                 background: `linear-gradient(135deg, ${sds.color}26, ${sds.color}08)`,
                 border: `1px solid ${sds.color}44`, borderRadius: 16, cursor: "pointer",
@@ -136,11 +138,11 @@ export function DirectoryScreen({ theme, t, goto, lang }) {
               const isOpen = openCat === key;
               return (
                 <div key={key} style={{ marginBottom: 10 }}>
-                  <div onClick={() => {
+                  <div {...pressable(() => {
                     const willOpen = !isOpen;
                     setOpenCat(willOpen ? key : null);
                     if (willOpen) setOpenDepts(prev => ({ ...prev, [sds.name]: false }));
-                  }} style={{
+                  })} style={{
                     display: "flex", alignItems: "center", gap: 10, padding: "12px 14px",
                     background: theme.surface, borderRadius: 14, border: `1px solid ${theme.border}`,
                     cursor: "pointer",
@@ -159,7 +161,7 @@ export function DirectoryScreen({ theme, t, goto, lang }) {
                         const deptOpen = !!openDepts[d.name];
                         return (
                         <div key={d.name} style={{ marginBottom: 10 }}>
-                          <div onClick={() => toggleDept(d.name, catDepts.map(x => x.name))} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", background: theme.surface, borderRadius: 12, border: `1px solid ${theme.border}`, cursor: "pointer" }}>
+                          <div {...pressable(() => toggleDept(d.name, catDepts.map(x => x.name)))} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", background: theme.surface, borderRadius: 12, border: `1px solid ${theme.border}`, cursor: "pointer" }}>
                             <div style={{ width: 4, height: 18, borderRadius: 2, background: d.color }}/>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontSize: 13, fontWeight: 700 }}>{trDept(d.name, lang)}</div>
@@ -201,7 +203,7 @@ export function DirectoryScreen({ theme, t, goto, lang }) {
             <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 2 }}>{t("browseByCategory")}</div>
             <div style={{ fontSize: 12, color: theme.sub, marginBottom: 14 }}>{t("browseSub")}</div>
             {filterOptions.map(opt => (
-              <div key={opt.key} onClick={() => jumpTo(opt.key)} style={{
+              <div key={opt.key} {...pressable(() => jumpTo(opt.key))} style={{
                 display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
                 background: theme.elev, borderRadius: 14, border: `1px solid ${theme.border}`,
                 marginBottom: 8, cursor: "pointer",
@@ -232,7 +234,7 @@ export function DirectoryScreen({ theme, t, goto, lang }) {
 
 export function StaffRow({ s, onClick, theme, lang }) {
   return (
-    <div onClick={onClick} style={{
+    <div {...pressable(onClick)} style={{
       background: theme.surface, borderRadius: 14, padding: 12,
       marginBottom: 8, border: `1px solid ${theme.border}`,
       display: "flex", alignItems: "center", gap: 12, cursor: "pointer",
@@ -250,11 +252,10 @@ export function StaffRow({ s, onClick, theme, lang }) {
   );
 }
 
-export function StaffDetail({ staff: s, theme, t, lang, onBack, goto }) {
-  const [toast, setToast] = React.useState("");
+export function StaffDetail({ staff: s, theme, t, lang, onBack }) {
+  const [toast, showToast] = useToast(3200);
   function findLocation() {
-    setToast(`📍 ${trDept(s.dept, lang)} — ${s.location || s.office || ""}`);
-    setTimeout(() => setToast(""), 3200);
+    showToast(`📍 ${trDept(s.dept, lang)} — ${s.location || s.office || ""}`);
   }
   function emailStaff() {
     window.location.href = "mailto:" + s.email;

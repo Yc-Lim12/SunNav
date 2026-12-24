@@ -7,7 +7,7 @@ export const PHONE_W = 393;
 
 export const PHONE_H = 852;
 
-export function PhoneFrame({ children, theme, statusTime = "9:41", noScale = false }) {
+export function PhoneFrame({ children, theme, statusTime = "9:41" }) {
   const bezel = theme?.dark ? "#1A1A1C" : "#2A2A2C";
   const bezelInner = theme?.dark ? "#0A0A0A" : "#0E0E10";
   return (

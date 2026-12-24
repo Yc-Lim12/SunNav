@@ -1,13 +1,14 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { Btn, Card, PhotoPlaceholder, Pill, ScreenHeader, StatusDot, StatusPill, Switch, Tag } from "../../components/ui.jsx";
+import { POINTS } from "../../app/session.js";
+import { useToast } from "../../hooks/useToast.js";
 
 // ---- SEAT FINDER ----
-export function SeatFinderScreen({ theme, t, tweaks, goto, addPoints, focusLocation, onClearFocus, onNavigate }) {
+export function SeatFinderScreen({ theme, t, user, goto, session, dispatch, focusLocation, onClearFocus, onNavigate }) {
   const [filters, setFilters] = React.useState({ power: false, ac: false, wifi: false, quiet: false, social: false, group: false, solo: false });
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
-  const variant = tweaks.seatVariant || "cards";
   const seats = [
     { id: "L2-A12", name: "Library L2 • Window Pod", building: "Library", icon: "book", photo: "library", zone: "library", capacity: 4, status: "available", power: true, ac: true, wifi: "strong", noise: "quiet", walk: 2, light: "bright" },
     { id: "L2-B07", name: "Library L2 • Group Booth", building: "Library", icon: "book", photo: "library", zone: "library", capacity: 6, status: "occupied", power: true, ac: true, wifi: "strong", noise: "quiet", walk: 2, light: "bright" },
@@ -20,8 +21,6 @@ export function SeatFinderScreen({ theme, t, tweaks, goto, addPoints, focusLocat
   // If we arrived here from a building on the map, key word match its seats
   const focusKeyword = focusLocation ? focusLocation.split(/[•·]| Cafe| Centre| Office/)[0].trim().split(" ")[0] : null;
   const focusMatches = focusKeyword ? seats.filter(s => s.name.toLowerCase().includes(focusKeyword.toLowerCase())) : [];
-
-  React.useEffect(() => () => { onClearFocus && onClearFocus(); }, []);
 
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
   const baseList = focusKeyword && focusMatches.length > 0 ? focusMatches : seats;
@@ -40,22 +39,16 @@ export function SeatFinderScreen({ theme, t, tweaks, goto, addPoints, focusLocat
 
   function toggleFilter(k) { setFilters(p => ({ ...p, [k]: !p[k] })); }
 
-  const [reservedIds, setReservedIds] = React.useState([]);
-  const [reportedIds, setReportedIds] = React.useState([]);
-  const [toast, setToast] = React.useState("");
+  const { reservedSeats, reportedSeats } = session;
+  const [toast, showToast] = useToast(2600);
+  // Guests can reserve and report but earn nothing, so don't promise them points.
   function reserveSeat(seat) {
-    if (reservedIds.includes(seat.id)) return;
-    setReservedIds(prev => [...prev, seat.id]);
-    addPoints && addPoints(5);
-    setToast(`Reserved ${seat.name.split(/[•·]/)[0].trim()} • +5 SunPoints`);
-    setTimeout(() => setToast(""), 2600);
+    dispatch({ type: "reserveSeat", id: seat.id });
+    showToast(`Reserved ${seat.name.split(/[•·]/)[0].trim()}${user.guest ? "" : ` • +${POINTS.seatReserved} SunPoints`}`);
   }
   function reportSeat(seat, accurate) {
-    if (reportedIds.includes(seat.id)) return;
-    setReportedIds(prev => [...prev, seat.id]);
-    addPoints && addPoints(10);
-    setToast(accurate ? t("statusConfirmed") : t("statusCorrected"));
-    setTimeout(() => setToast(""), 2600);
+    dispatch({ type: "reportSeat", id: seat.id });
+    showToast(user.guest ? t("statusReported") : accurate ? t("statusConfirmed") : t("statusCorrected"));
   }
 
   return (
@@ -169,7 +162,7 @@ export function SeatFinderScreen({ theme, t, tweaks, goto, addPoints, focusLocat
                   </div>
                 </div>
               </div>
-              {g.seats.map(s => <SeatCard key={s.id} seat={s} theme={theme} t={t} bookable={s.noise !== "social"} reserved={reservedIds.includes(s.id)} onReserve={() => reserveSeat(s)} reported={reportedIds.includes(s.id)} onReport={(accurate) => reportSeat(s, accurate)} onNavigate={() => onNavigate && onNavigate(s.zone)}/>)}
+              {g.seats.map(s => <SeatCard key={s.id} seat={s} theme={theme} t={t} bookable={s.noise !== "social"} reserved={reservedSeats.includes(s.id)} onReserve={() => reserveSeat(s)} reported={reportedSeats.includes(s.id)} onReport={(accurate) => reportSeat(s, accurate)} onNavigate={() => onNavigate && onNavigate(s.zone)}/>)}
             </div>
           ));
         })()}
@@ -271,7 +264,7 @@ export function SeatCard({ seat, theme, t, bookable, reserved, onReserve, report
       <div style={{ position: "relative" }}>
         <PhotoPlaceholder theme={theme} kind={seat.photo} w="100%" h={120}/>
         <div style={{ position: "absolute", top: 10, left: 10 }}>
-          <StatusPill theme={theme} kind={occ ? "occupied" : "available"}>
+          <StatusPill kind={occ ? "occupied" : "available"}>
             {occ ? t("occupied") : t("available")}
           </StatusPill>
         </div>

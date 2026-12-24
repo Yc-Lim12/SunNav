@@ -1,6 +1,7 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { Card, ScreenHeader } from "../../components/ui.jsx";
+import { pressable } from "../../lib/pressable.js";
 
 // More menu, Profile, Rewards, About, FAQ, Feedback, Emergency screens
 
@@ -60,7 +61,7 @@ export function LanguageScreen({ theme, t, lang, setLang, goto }) {
               {filteredAvailable.map((L, i) => {
                 const active = lang === L.k;
                 return (
-                  <div key={L.k} onClick={() => setLang(L.k)} style={{
+                  <div key={L.k} {...pressable(() => setLang(L.k))} style={{
                     display: "flex", alignItems: "center", gap: 12, padding: 14,
                     borderBottom: i < filteredAvailable.length - 1 ? `1px solid ${theme.border}` : "none",
                     background: active ? `${theme.primary}14` : "transparent",

@@ -2,7 +2,7 @@ import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { Btn, Input, LangPicker } from "../../components/ui.jsx";
 
-export function LoginScreen({ theme, t, onLogin, onGuest, goRegister, lang, setLang }) {
+export function LoginScreen({ theme, t, onLogin, onGuest, lang, setLang }) {
   const [sid, setSid] = React.useState("");
   const [pw, setPw] = React.useState("");
   const [showPw, setShowPw] = React.useState(false);
@@ -29,12 +29,12 @@ export function LoginScreen({ theme, t, onLogin, onGuest, goRegister, lang, setL
       <div style={{ padding: "24px 24px 100px" }}>
         <Input theme={theme} label={t("studentId")} icon={<Icon name="user" size={18}/>} placeholder="25XXXXXX" value={sid} onChange={setSid}/>
         <Input theme={theme} label={t("password")} icon={<Icon name="lock" size={18}/>} type={showPw ? "text" : "password"} placeholder="••••••••" value={pw} onChange={setPw}
-          right={<button onClick={() => setShowPw(!showPw)} style={{ background: "transparent", border: "none", color: theme.sub, cursor: "pointer", padding: 0 }}><Icon name="eye" size={18}/></button>}
+          right={<button type="button" aria-label="Show password" aria-pressed={showPw} onClick={() => setShowPw(!showPw)} style={{ background: "transparent", border: "none", color: theme.sub, cursor: "pointer", padding: 0 }}><Icon name="eye" size={18}/></button>}
         />
         <div style={{ textAlign: "right", marginTop: -6, marginBottom: 18 }}>
           <button style={{ background: "transparent", border: "none", color: theme.link, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{t("forgot")}</button>
         </div>
-        <Btn theme={theme} full onClick={() => onLogin(sid || "25064627")}>{t("signIn")}</Btn>
+        <Btn theme={theme} full onClick={() => onLogin(sid)}>{t("signIn")}</Btn>
         <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "20px 0", color: theme.sub, fontSize: 12, fontWeight: 600 }}>
           <div style={{ flex: 1, height: 1, background: theme.border }}/>
           <span>{t("or")}</span>

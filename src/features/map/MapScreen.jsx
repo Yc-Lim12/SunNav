@@ -1,13 +1,16 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { Btn, StatusDot, Switch } from "../../components/ui.jsx";
-import { Map3D } from "./Map3D.jsx";
-import { StreetView360 } from "./StreetView360.jsx";
 import { TopDownMap } from "./TopDownMap.jsx";
 import { VideoScrub360 } from "./VideoScrub360.jsx";
+import { pressable } from "../../lib/pressable.js";
+
+// Three.js is large, so hosted builds fetch it only when the map is opened.
+const Map3D = React.lazy(() => import("./Map3D.jsx").then(m => ({ default: m.Map3D })));
+const StreetView360 = React.lazy(() => import("./StreetView360.jsx").then(m => ({ default: m.StreetView360 })));
 
 // ---- MAP ----
-export function MapScreen({ theme, t, tweaks, goto, addPoints, setSeatFocus, navTarget, onClearNavTarget }) {
+export function MapScreen({ theme, t, user, tweaks, goto, addPoints, setSeatFocus, navTarget, onClearNavTarget }) {
   const [layers, setLayers] = React.useState({ seats: true, friends: true, facilities: true, route: true });
   const [selected, setSelected] = React.useState(null);
   const [showLayers, setShowLayers] = React.useState(false);
@@ -19,7 +22,8 @@ export function MapScreen({ theme, t, tweaks, goto, addPoints, setSeatFocus, nav
   const [oku, setOku] = React.useState(false);
   const [navTo, setNavTo] = React.useState(null); // active navigation destination zone id
   const [arrived, setArrived] = React.useState(false);
-  const variant = tweaks.mapVariant || "3d";
+  const [no3d, setNo3d] = React.useState(false); // WebGL missing or blocked
+  const variant = no3d ? "topdown" : tweaks.mapVariant || "3d";
 
   // Real Sunway University stack: L12 → L1, then M2, M1, G (main foyer), LG, LG2, LG3
   const LEVELS = ["L12","L11","L10","L9","L8","L7","L6","L5","L4","L3","L2","L1","M2","M1","G","LG","LG2","LG3"];
@@ -42,13 +46,15 @@ export function MapScreen({ theme, t, tweaks, goto, addPoints, setSeatFocus, nav
       setArrived(false);
       onClearNavTarget && onClearNavTarget();
     }
+    // Runs only when a new target arrives; zoneInfo is rebuilt every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navTarget]);
 
   return (
     <div style={{ position: "absolute", inset: 0, background: theme.bg, color: theme.text, overflow: "hidden" }}>
       {/* 3D canvas */}
       <div style={{ position: "absolute", inset: 0, background: theme.dark ? "linear-gradient(180deg, #0a0a0f 0%, #1a1410 100%)" : "linear-gradient(180deg, #E0F2FE 0%, #FEF3C7 100%)" }}>
-        {variant === "3d" && <Map3D theme={theme} layers={layers} onZoneSelect={setSelected}/>}
+        {variant === "3d" && <React.Suspense fallback={null}><Map3D theme={theme} layers={layers} onZoneSelect={setSelected} onUnavailable={() => setNo3d(true)} paused={show360 || searchOpen}/></React.Suspense>}
         {variant === "topdown" && <TopDownMap theme={theme} layers={layers} onSelect={setSelected} selected={selected} zones={zoneInfo} navTarget={navTo}/>}
       </div>
 
@@ -65,8 +71,8 @@ export function MapScreen({ theme, t, tweaks, goto, addPoints, setSeatFocus, nav
           <Icon name="search" size={18}/>
           <span style={{ fontSize: 14, color: theme.sub }}>{t("searchPlaceholder")}</span>
         </button>
-        <button onClick={() => setShowLayers(!showLayers)} style={{
-          width: 44, height: 44, borderRadius: 14, border: "none",
+        <button aria-label={t("layers")} aria-expanded={showLayers} onClick={() => setShowLayers(!showLayers)} style={{
+          width: 44, height: 44, borderRadius: 14,
           background: theme.dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.85)",
           color: theme.text, cursor: "pointer", display: "grid", placeItems: "center",
           backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
@@ -109,12 +115,12 @@ export function MapScreen({ theme, t, tweaks, goto, addPoints, setSeatFocus, nav
           ))}
         </div>
         <button style={{
-          width: 36, height: 36, borderRadius: 10, border: "none",
+          width: 36, height: 36, borderRadius: 10,
           background: theme.dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.9)",
           color: theme.text, cursor: "pointer", display: "grid", placeItems: "center",
           backdropFilter: "blur(20px)",
           border: `1px solid ${theme.dark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.08)"}`,
-        }} onClick={() => setLevel("G")}><Icon name="locate" size={18}/></button>
+        }} aria-label={t("recenter")} onClick={() => setLevel("G")}><Icon name="locate" size={18}/></button>
       </div>
 
       {/* Variant switcher */}
@@ -178,12 +184,12 @@ export function MapScreen({ theme, t, tweaks, goto, addPoints, setSeatFocus, nav
               <div style={{ fontSize: 17, fontWeight: 800 }}>{zoneInfo[selected].name}</div>
               <div style={{ fontSize: 12, color: theme.sub, marginTop: 2 }}>{zoneInfo[selected].floor} • {zoneInfo[selected].walk} • {zoneInfo[selected].crowd}</div>
             </div>
-            <button onClick={() => setSelected(null)} style={{
+            <button aria-label="Close" onClick={() => setSelected(null)} style={{
               width: 32, height: 32, borderRadius: 10, border: "none", background: theme.elev, color: theme.sub, cursor: "pointer", display: "grid", placeItems: "center",
             }}><Icon name="close" size={18}/></button>
           </div>
           {zoneInfo[selected].seats > 0 && (
-            <div onClick={() => { setSeatFocus && setSeatFocus(zoneInfo[selected].name); goto("seatfinder"); }} style={{
+            <div {...pressable(() => { setSeatFocus && setSeatFocus(zoneInfo[selected].name); goto("seatfinder"); })} style={{
               marginTop: 12, padding: 10, background: theme.elev, borderRadius: 12,
               display: "flex", justifyContent: "space-between", alignItems: "center",
               cursor: "pointer", border: `1px solid ${theme.border}`,
@@ -244,7 +250,7 @@ export function MapScreen({ theme, t, tweaks, goto, addPoints, setSeatFocus, nav
                 </div>
 
                 {/* OKU accessible toggle */}
-                <button onClick={() => setOku(!oku)} style={{
+                <div onClick={() => setOku(!oku)} style={{
                   width: "100%", display: "flex", alignItems: "center", gap: 10,
                   padding: "10px 12px", borderRadius: 10, cursor: "pointer",
                   background: oku ? `${theme.primary}15` : theme.surface,
@@ -258,7 +264,7 @@ export function MapScreen({ theme, t, tweaks, goto, addPoints, setSeatFocus, nav
                     <div style={{ fontSize: 10.5, color: theme.sub, lineHeight: 1.3 }}>{oku ? t("okuNote") : t("okuOn")}</div>
                   </div>
                   <Switch theme={theme} checked={oku} onChange={() => setOku(!oku)}/>
-                </button>
+                </div>
               </div>
             );
           })()}
@@ -301,8 +307,8 @@ export function MapScreen({ theme, t, tweaks, goto, addPoints, setSeatFocus, nav
 
       {/* 360 modal — use real video for Fresco, procedural sphere for everything else */}
       {show360 && (selected === "fresco"
-        ? <VideoScrub360 theme={theme} t={t} location={zoneInfo[selected]} onClose={() => setShow360(false)}/>
-        : <StreetView360 theme={theme} t={t} location={selected ? {...zoneInfo[selected], id: selected} : { name: t("floor"), id: "foyer" }} onClose={() => setShow360(false)}/>
+        ? <VideoScrub360 location={zoneInfo[selected]} onClose={() => setShow360(false)}/>
+        : <React.Suspense fallback={null}><StreetView360 t={t} location={selected ? {...zoneInfo[selected], id: selected} : { name: t("floor"), id: "foyer" }} onClose={() => setShow360(false)}/></React.Suspense>
       )}
 
       {/* Navigation route overlay */}
@@ -364,7 +370,7 @@ export function MapScreen({ theme, t, tweaks, goto, addPoints, setSeatFocus, nav
                   </div>
                   <div style={{ fontSize: 19, fontWeight: 800 }}>{t("arrived")}</div>
                   <div style={{ fontSize: 13, color: theme.sub, marginTop: 4 }}>{dest.name} · {t("arrivedSub")}</div>
-                  {tweaks.gamification && (
+                  {tweaks.gamification && !user.guest && (
                     <div style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 12, padding: "6px 14px", borderRadius: 999, background: `${theme.accent}22`, color: "#B45309", fontSize: 13, fontWeight: 800 }}>
                       <Icon name="sparkle" size={16}/> {t("earnedNav")}
                     </div>

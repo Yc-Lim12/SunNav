@@ -392,4 +392,8 @@ export default {
   act3Sub: "+2 分 • 今天",
   act4Title: "在Starbucks遇见Wei Ling",
   act4Sub: "昨天",
+  // Errors
+  errorTitle: "此页面出现问题",
+  errorBack: "返回首页",
+  passwordMismatch: "两次输入的密码不一致",
 };

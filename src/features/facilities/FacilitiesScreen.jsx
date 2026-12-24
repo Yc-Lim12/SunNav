@@ -1,11 +1,12 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { Card, CrowdBar, Pill, ScreenHeader, StatusDot, Tag } from "../../components/ui.jsx";
+import { pressable } from "../../lib/pressable.js";
 
 // Facilities, Staff Directory, Notifications screens
 
 // ---- FACILITIES ----
-export function FacilitiesScreen({ theme, t, goto, onOpenFacility }) {
+export function FacilitiesScreen({ theme, t, onOpenFacility }) {
   const [cat, setCat] = React.useState("all");
   const [filters, setFilters] = React.useState({ power: false, ac: false, wifi: false });
   const [query, setQuery] = React.useState("");
@@ -106,7 +107,7 @@ export function FacilitiesScreen({ theme, t, goto, onOpenFacility }) {
               <div style={{ fontSize: 12, color: theme.sub, marginBottom: 12, padding: "0 4px" }}>{group.meta.desc}</div>
             )}
             {group.list.map(it => (
-              <div key={it.id} onClick={() => onOpenFacility(it)} style={{
+              <div key={it.id} {...pressable(() => onOpenFacility(it))} style={{
                 background: theme.surface, borderRadius: 18,
                 marginBottom: 14, border: `1px solid ${theme.border}`,
                 overflow: "hidden", cursor: "pointer",

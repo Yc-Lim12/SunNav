@@ -392,4 +392,8 @@ export default {
   act3Sub: "+2 mata • Hari ini",
   act4Title: "Bertemu Wei Ling di Starbucks",
   act4Sub: "Semalam",
+  // Errors
+  errorTitle: "Skrin ini menghadapi masalah",
+  errorBack: "Kembali ke Laman Utama",
+  passwordMismatch: "Kata laluan tidak sepadan",
 };

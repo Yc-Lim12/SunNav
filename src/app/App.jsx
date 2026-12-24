@@ -1,5 +1,5 @@
 import React from "react";
-import { useT } from "../i18n/index.js";
+import { createTranslator } from "../i18n/index.js";
 import { PhoneFrame } from "../components/PhoneFrame.jsx";
 import { TabBar } from "../components/ui.jsx";
 import { LoginScreen } from "../features/auth/LoginScreen.jsx";
@@ -25,6 +25,9 @@ import { LibraryBookingScreen } from "../features/seats/LibraryBookingScreen.jsx
 import { SeatFinderScreen } from "../features/seats/SeatFinderScreen.jsx";
 import { PALETTES, resolveTheme } from "../theme/theme.js";
 import { TweakColor, TweakRadio, TweakSection, TweakToggle, TweaksPanel, useTweaks } from "../tweaks/TweaksPanel.jsx";
+import { useSession } from "../hooks/useSession.js";
+import { ErrorBoundary } from "../components/ErrorBoundary.jsx";
+import { unreadIds } from "../features/notifications/notificationData.js";
 
 // SunNav Navy variant — defaults to Classic Navy palette + navy Home screen
 
@@ -42,10 +45,19 @@ export const NAVY_TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
   "profileVariant": "clean"
 }/*EDITMODE-END*/;
 
+const TABS = ["home", "map", "facilities", "directory", "more"];
+
+const SUB_SCREENS = {
+  profile: ProfileScreen, rewards: RewardsScreen, notifications: NotificationsScreen,
+  seatfinder: SeatFinderScreen, librarybooking: LibraryBookingScreen, friends: FriendRadarScreen, about: AboutScreen,
+  faq: FAQScreen, feedback: FeedbackScreen, emergency: EmergencyScreen,
+  language: LanguageScreen, facilitydetail: FacilityDetailScreen,
+};
+
 export function NavyApp() {
   const [tweaks, setTweak] = useTweaks(NAVY_TWEAK_DEFAULTS);
   const theme = resolveTheme(tweaks.palette, tweaks.dark, tweaks.cbMode);
-  const t = useT(tweaks.lang);
+  const t = createTranslator(tweaks.lang);
   const setLang = (l) => setTweak("lang", l);
 
   const [route, setRoute] = React.useState("splash");
@@ -53,20 +65,8 @@ export function NavyApp() {
   const [mapTarget, setMapTarget] = React.useState(null);
   const [facilityFocus, setFacilityFocus] = React.useState(null);
   const [tab, setTab] = React.useState("home");
-  const [user, setUser] = React.useState({
-    name: "Yio Ly Ern",
-    sid: "25064627",
-    program: "Diploma in IT",
-    year: "Y2 • S2",
-    points: 789,        // navy version showcases a higher tier
-    avatarColor: "#F97316",
-    guest: false,
-  });
-
-  React.useEffect(() => {
-    if (tweaks.userType === "guest") setUser(u => ({ ...u, guest: true, points: 0 }));
-    else setUser(u => ({ ...u, guest: false, points: u.points || 789 }));
-  }, [tweaks.userType]);
+  const { user, session, dispatch } = useSession(tweaks.userType === "guest");
+  const unreadCount = unreadIds(session.readNotifications).length;
 
   React.useEffect(() => {
     if (route === "splash") {
@@ -75,13 +75,16 @@ export function NavyApp() {
     }
   }, [route]);
 
-  function addPoints(n) { setUser(u => u.guest ? u : { ...u, points: u.points + n }); }
+  React.useEffect(() => { document.documentElement.lang = tweaks.lang; }, [tweaks.lang]);
+
+  const addPoints = (points) => dispatch({ type: "earn", points });
   function goto(r) {
-    const tabs = ["home","map","facilities","directory","more"];
-    if (tabs.includes(r)) { setTab(r); setRoute("app"); }
+    if (r !== "seatfinder") setSeatFocus(null); // the building filter applies to one visit
+    if (TABS.includes(r)) { setTab(r); setRoute("app"); }
     else setRoute(r);
   }
-  function onSignOut() { setRoute("login"); setTab("home"); }
+  function enterApp(userType) { setTweak("userType", userType); goto("home"); }
+  function onSignOut() { setTab("home"); goto("login"); }
 
   const densityScale = tweaks.density === "compact" ? 0.92 : tweaks.density === "comfy" ? 1.08 : 1;
 
@@ -89,39 +92,32 @@ export function NavyApp() {
   if (route === "splash") content = <SplashScreen theme={theme} t={t}/>;
   else if (route === "onboarding") content = <OnboardingScreen theme={theme} t={t} onDone={() => setRoute("login")}/>;
   else if (route === "login") content = <LoginScreen theme={theme} t={t} lang={tweaks.lang} setLang={setLang}
-    onLogin={(sid) => { setUser(u => ({ ...u, sid: sid || u.sid, guest: false })); setRoute("app"); setTab("home"); setTweak("userType", "student"); }}
-    onGuest={() => { setUser(u => ({ ...u, guest: true, points: 0 })); setRoute("app"); setTab("home"); setTweak("userType", "guest"); }}
-    goRegister={() => setRoute("register")}/>;
+    onLogin={(sid) => { dispatch({ type: "signIn", sid }); enterApp("student"); }}
+    onGuest={() => enterApp("guest")}/>;
   else if (route === "register") content = <RegisterScreen theme={theme} t={t}
-    onDone={(sid) => { setUser(u => ({ ...u, sid: sid || u.sid, guest: false })); setRoute("app"); setTab("home"); setTweak("userType", "student"); }}
+    onDone={(account) => { dispatch({ type: "register", account }); enterApp("student"); }}
     goLogin={() => setRoute("login")}/>;
   else if (route === "app") {
     content = (
       <>
-        {tab === "home" && <HomeScreenNavy theme={theme} t={t} user={user} lang={tweaks.lang} tweaks={{...tweaks, setTweak}} goto={goto} addPoints={addPoints}/>}
-        {tab === "map" && <MapScreen theme={theme} t={t} tweaks={{...tweaks, setTweak}} goto={goto} addPoints={addPoints} setSeatFocus={(loc) => setSeatFocus(loc)} navTarget={mapTarget} onClearNavTarget={() => setMapTarget(null)}/>}
-        {tab === "facilities" && <FacilitiesScreen theme={theme} t={t} goto={goto} onOpenFacility={(f) => { setFacilityFocus(f); goto("facilitydetail"); }}/>}
-        {tab === "directory" && <DirectoryScreen theme={theme} t={t} goto={goto} lang={tweaks.lang}/>}
-        {tab === "more" && <MoreScreen theme={theme} t={t} user={user} tweaks={{...tweaks, setTweak}} setTweak={setTweak} lang={tweaks.lang} setLang={setLang} goto={goto} onSignOut={onSignOut}/>}
+        {tab === "home" && <HomeScreenNavy theme={theme} t={t} user={user} tweaks={tweaks} goto={goto} addPoints={addPoints} hasUnread={unreadCount > 0}/>}
+        {tab === "map" && <MapScreen theme={theme} t={t} user={user} tweaks={{...tweaks, setTweak}} goto={goto} addPoints={addPoints} setSeatFocus={(loc) => setSeatFocus(loc)} navTarget={mapTarget} onClearNavTarget={() => setMapTarget(null)}/>}
+        {tab === "facilities" && <FacilitiesScreen theme={theme} t={t} onOpenFacility={(f) => { setFacilityFocus(f); goto("facilitydetail"); }}/>}
+        {tab === "directory" && <DirectoryScreen theme={theme} t={t} lang={tweaks.lang}/>}
+        {tab === "more" && <MoreScreen theme={theme} t={t} user={user} tweaks={{...tweaks, setTweak}} setTweak={setTweak} lang={tweaks.lang} goto={goto} onSignOut={onSignOut} unreadCount={unreadCount}/>}
         <TabBar theme={theme} active={tab} onChange={setTab} t={t}/>
       </>
     );
   } else {
-    const SubMap = {
-      profile: ProfileScreen, rewards: RewardsScreen, notifications: NotificationsScreen,
-      seatfinder: SeatFinderScreen, librarybooking: LibraryBookingScreen, friends: FriendRadarScreen, about: AboutScreen,
-      faq: FAQScreen, feedback: FeedbackScreen, emergency: EmergencyScreen,
-      language: LanguageScreen, facilitydetail: FacilityDetailScreen,
-    };
-    const Sub = SubMap[route];
-    content = Sub ? <Sub theme={theme} t={t} user={user} setUser={setUser} tweaks={{...tweaks, setTweak}} setTweak={setTweak} lang={tweaks.lang} setLang={setLang} goto={goto} addPoints={addPoints} focusLocation={seatFocus} onClearFocus={() => setSeatFocus(null)} facility={facilityFocus} onNavigate={(zone) => { setMapTarget(zone); goto("map"); }}/> : null;
+    const Sub = SUB_SCREENS[route];
+    content = Sub ? <Sub theme={theme} t={t} user={user} session={session} dispatch={dispatch} tweaks={{...tweaks, setTweak}} setTweak={setTweak} lang={tweaks.lang} setLang={setLang} goto={goto} addPoints={addPoints} focusLocation={seatFocus} onClearFocus={() => setSeatFocus(null)} facility={facilityFocus} onNavigate={(zone) => { setMapTarget(zone); goto("map"); }}/> : null;
   }
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "30px 20px", background: "#E8EEF7", fontSize: `${densityScale}em` }}>
       <PhoneFrame theme={theme}>
         <div style={{ position: "absolute", inset: 0, fontFamily: "'Inter', -apple-system, system-ui, sans-serif" }}>
-          {content}
+          <ErrorBoundary key={`${route}/${tab}`} theme={theme} t={t} onHome={() => goto("home")}>{content}</ErrorBoundary>
         </div>
       </PhoneFrame>
 
@@ -159,7 +155,7 @@ export function NavyApp() {
             ["about","About"], ["faq","FAQ"],
             ["feedback","Feedback"], ["emergency","Emergency"],
           ].map(([k,l]) => (
-            <button key={k} onClick={() => { if (k === "app") { setRoute("app"); setTab("home"); } else setRoute(k); }} style={{
+            <button key={k} onClick={() => goto(k === "app" ? "home" : k)} style={{
               padding: "7px 8px", borderRadius: 8, border: "1px solid #d4d4d8", background: "#fff",
               fontSize: 11, fontWeight: 600, color: "#222", cursor: "pointer",
             }}>{l}</button>

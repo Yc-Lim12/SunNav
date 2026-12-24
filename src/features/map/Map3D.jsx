@@ -1,20 +1,19 @@
 import * as THREE from "three";
 import React from "react";
+import { disposeScene } from "../../lib/disposeScene.js";
 
 // Map3D — Three.js isometric scene of Sunway University Foyer Ground Floor
 // Renders a stylised 3D model with rooms, escalators, plants, study zones, people markers.
-// Three.js loaded via CDN in index.html.
 
-export function Map3D({ theme, layers, selectedZone, onZoneSelect, variant = "full" }) {
+export function Map3D({ theme, layers, onZoneSelect, onUnavailable, paused = false }) {
   const mountRef = React.useRef(null);
-  const stateRef = React.useRef({});
-  const layersRef = React.useRef(layers);
-  const themeRef = React.useRef(theme);
-  layersRef.current = layers;
-  themeRef.current = theme;
+  // The scene is built once per light/dark mode; these refs let its long-lived
+  // handlers and render loop see the latest props.
+  const latest = React.useRef(null);
+  latest.current = { layers, onZoneSelect, onUnavailable, paused };
+  const isDark = theme.dark;
 
   React.useEffect(() => {
-    
     const mount = mountRef.current;
     if (!mount) return;
 
@@ -30,7 +29,14 @@ export function Map3D({ theme, layers, selectedZone, onZoneSelect, variant = "fu
     camera.position.set(28, 32, 28);
     camera.lookAt(0, 0, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch (error) {
+      console.warn("3D map unavailable, falling back to 2D", error);
+      latest.current.onUnavailable?.();
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(W, H);
     renderer.shadowMap.enabled = true;
@@ -53,7 +59,6 @@ export function Map3D({ theme, layers, selectedZone, onZoneSelect, variant = "fu
     fill.position.set(-15, 10, -10);
     scene.add(fill);
 
-    const isDark = themeRef.current?.dark;
     const palette = {
       floor: isDark ? 0x2A2520 : 0xF5EFE6,
       floorAlt: isDark ? 0x342D26 : 0xEAE0CE,
@@ -326,19 +331,16 @@ export function Map3D({ theme, layers, selectedZone, onZoneSelect, variant = "fu
       mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouse, camera);
-      // Check all room groups
-      for (const z of zones) {
-        const hits = raycaster.intersectObject(z.group, true);
-        if (hits.length > 0) {
-          if (onZoneSelect) onZoneSelect(z.id);
-          return;
-        }
-      }
+      if (dragged) return;
+      // Hits are sorted nearest first, so a room in front wins over one behind it.
+      const [hit] = raycaster.intersectObjects(zones.map(z => z.group), true);
+      const zone = hit && zones.find(z => z.group === hit.object.parent);
+      if (zone) latest.current.onZoneSelect?.(zone.id);
     }
     renderer.domElement.addEventListener("click", onClick);
 
     // Pan + rotate via drag
-    let isDown = false, lastX = 0, lastY = 0;
+    let isDown = false, dragged = false, lastX = 0, lastY = 0, downX = 0, downY = 0;
     let yaw = Math.PI / 4, pitch = Math.PI / 5;
     const radius = 50;
     function applyCam() {
@@ -348,9 +350,10 @@ export function Map3D({ theme, layers, selectedZone, onZoneSelect, variant = "fu
       camera.lookAt(0, 0, 0);
     }
     applyCam();
-    function onDown(e) { isDown = true; lastX = e.clientX; lastY = e.clientY; }
+    function onDown(e) { isDown = true; dragged = false; lastX = downX = e.clientX; lastY = downY = e.clientY; }
     function onMove(e) {
       if (!isDown) return;
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) dragged = true;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX; lastY = e.clientY;
@@ -362,11 +365,14 @@ export function Map3D({ theme, layers, selectedZone, onZoneSelect, variant = "fu
     renderer.domElement.addEventListener("pointerdown", onDown);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
 
     // Animation loop
     let raf;
     let frame = 0;
     function animate() {
+      raf = requestAnimationFrame(animate);
+      if (latest.current.paused) return;
       frame++;
       // Pulse the pin
       const s = 1 + Math.sin(frame * 0.06) * 0.15;
@@ -375,19 +381,19 @@ export function Map3D({ theme, layers, selectedZone, onZoneSelect, variant = "fu
       pinHead.position.y = 2.6 + Math.sin(frame * 0.08) * 0.1;
 
       // Visibility based on layers
-      const L = layersRef.current || {};
+      const L = latest.current.layers || {};
       peopleGroup.visible = !!L.friends;
       routeGroup.visible = !!L.route;
       tablesGroup.visible = !!L.seats;
 
       renderer.render(scene, camera);
-      raf = requestAnimationFrame(animate);
     }
     animate();
 
     // Resize
     function onResize() {
       const W2 = mount.clientWidth, H2 = mount.clientHeight;
+      if (!W2 || !H2) return; // hidden
       const a = W2 / H2;
       camera.left = -d * a;
       camera.right = d * a;
@@ -399,8 +405,6 @@ export function Map3D({ theme, layers, selectedZone, onZoneSelect, variant = "fu
     const ro = new ResizeObserver(onResize);
     ro.observe(mount);
 
-    stateRef.current = { camera, scene, renderer, applyCam, setYawPitch: (y, p) => { yaw = y; pitch = p; applyCam(); } };
-
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
@@ -408,10 +412,13 @@ export function Map3D({ theme, layers, selectedZone, onZoneSelect, variant = "fu
       renderer.domElement.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      disposeScene(scene);
       renderer.dispose();
+      renderer.forceContextLoss(); // browsers cap live WebGL contexts
       if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
     };
-  }, []);
+  }, [isDark]);
 
-  return <div ref={mountRef} style={{ width: "100%", height: "100%", cursor: "grab" }} />;
+  return <div ref={mountRef} style={{ width: "100%", height: "100%", cursor: "grab", touchAction: "none" }} />;
 }
