@@ -104,7 +104,8 @@ test("2D map: rooms, zoom and dragging work", async ({ page }) => {
   await page.mouse.up();
   await expect(plan).toHaveAttribute("style", /translate\(20px, 10px\)/);
 
-  await phone(page).getByText("Info Counter").click();
+  // A left-hand room: the level buttons overlap the right-hand ones once zoomed.
+  await phone(page).getByText("Sunway Originals").click();
   await expect(phone(page).getByText("How to get there")).toBeVisible();
 });
 
@@ -113,15 +114,11 @@ test("3D map: tapping selects a room, dragging only rotates", async ({ page }) =
   await tab(page, "Map");
   const box = await phone(page).locator("canvas").boundingBox();
   const sheet = phone(page).getByText("How to get there");
-  // Find a room by tapping down the canvas, then drag from that same spot.
-  let hit;
-  for (let y = 300; y < 640 && !hit; y += 20) {
-    for (const x of [70, 200, 300]) {
-      await page.mouse.click(box.x + x, box.y + y);
-      if (await sheet.isVisible()) { hit = { x: box.x + x, y: box.y + y }; break; }
-    }
-  }
-  expect(hit, "a room should be tappable").toBeTruthy();
+  // The scene and camera are fixed, so this point is always on the Fresco Cafe.
+  const hit = { x: box.x + 280, y: box.y + 620 };
+  await page.mouse.click(hit.x, hit.y);
+  await expect(phone(page).getByText("Fresco Cafe")).toBeVisible();
+  await expect(sheet).toBeVisible();
   await phone(page).getByLabel("Close").click();
   await page.mouse.move(hit.x, hit.y);
   await page.mouse.down();
